@@ -360,6 +360,10 @@ func (s *Scheduler) countFittingPods(
 				continue
 			}
 			usage := ds.Device
+			// Every backend's Fit rejects an unhealthy device, so it holds no capacity.
+			if !usage.Health {
+				continue
+			}
 			slots := max(usage.Count-usage.Used, 0)
 			if slots == 0 {
 				continue
