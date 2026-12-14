@@ -66,3 +66,29 @@ func TestMutateAdmissionDoesNotDefaultCoresForZeroGPUCount(t *testing.T) {
 		t.Fatalf("GPU count = %d, want 0", req.Nums)
 	}
 }
+
+func TestMutateAdmissionTreatsZeroGPUCountAsDeviceless(t *testing.T) {
+	dev := &NvidiaGPUDevices{config: NvidiaConfig{
+		ResourceCountName:            "nvidia.com/gpu",
+		ResourceCoreName:             "nvidia.com/gpucores",
+		ResourceMemoryName:           "nvidia.com/gpumem",
+		ResourceMemoryPercentageName: "nvidia.com/gpumem-percentage",
+		OverwriteEnv:                 true,
+		RuntimeClassName:             "nvidia",
+	}}
+	ctr := &corev1.Container{Resources: corev1.ResourceRequirements{Limits: corev1.ResourceList{"nvidia.com/gpu": resource.MustParse("0")}}}
+	pod := &corev1.Pod{}
+	found, err := dev.MutateAdmission(ctr, pod)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if found {
+		t.Fatal("zero-GPU container was reported as requesting a GPU")
+	}
+	if pod.Spec.RuntimeClassName != nil {
+		t.Fatalf("runtime class %q set on a pod that requests no GPU", *pod.Spec.RuntimeClassName)
+	}
+	if !hasEnvVarWithValue(ctr.Env, "NVIDIA_VISIBLE_DEVICES", "none") {
+		t.Fatal("NVIDIA_VISIBLE_DEVICES=none was not injected into a zero-GPU container")
+	}
+}
