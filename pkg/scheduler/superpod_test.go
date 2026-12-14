@@ -556,6 +556,20 @@ func TestCountFittingPods(t *testing.T) {
 		assert.Equal(t, int64(0), count(t, node, pod))
 	})
 
+	t.Run("does not count an unhealthy GPU that Fit rejects", func(t *testing.T) {
+		node := makeNodeUsageWithPhysicalCount("n1", nil, 1, 10, 0)
+		gpu := node.Devices.DeviceLists[0].Device
+		gpu.Health = false
+		pod := makeGPUPod("pod", "default", "task-1", 1)
+
+		requests, err := device.Resourcereqs(pod)
+		assert.NilError(t, err)
+		backend := device.GetDevices()[nvidia.NvidiaGPUDevice]
+		fit, _, _ := backend.Fit([]*device.DeviceUsage{gpu}, requests[0][nvidia.NvidiaGPUDevice], pod, node.NodeInfo, nil)
+		assert.Assert(t, !fit)
+		assert.Equal(t, int64(0), count(t, node, pod))
+	})
+
 	t.Run("caps device capacity by host resource limit", func(t *testing.T) {
 		node := makeNodeUsageWithPhysicalCount("n1", nil, 1, 10, 0)
 		pod := makeGPUPod("pod", "default", "task-1", 1)
